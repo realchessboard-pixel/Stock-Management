@@ -19,10 +19,10 @@ def test_yahoo_normalises_multiindex_and_timestamps():
     assert out.index[0] == date(2024, 1, 22)
 
 
-def test_yahoo_empty_response_is_provider_error():
+def test_yahoo_empty_response_is_an_empty_frame_not_an_error():
     provider = YahooProvider(history_fn=lambda t, s, e: pd.DataFrame())
-    with pytest.raises(ProviderError, match="no rows"):
-        provider.fetch_daily("AAA", "AAA.NS", date(2024, 1, 1), date(2024, 1, 5))
+    out = provider.fetch_daily("AAA", "AAA.NS", date(2024, 1, 1), date(2024, 1, 5))
+    assert out.empty
 
 
 def test_yahoo_exception_is_wrapped():

@@ -100,10 +100,15 @@ class DataFeed:
             if end > last:
                 windows.append((last + timedelta(days=1), end))
 
+        initial = refresh or last is None or first is None
         for win_start, win_end in windows:
             if win_end < win_start:
                 continue
             raw = self.provider.fetch_daily(symbol, ticker, win_start, win_end)
+            if raw.empty:
+                if initial:
+                    raise ProviderError(f"no rows for {win_start}..{win_end}")
+                continue  # incremental window with no new bars yet (weekend, holiday, data not published)
             cleaned, report = validate_daily(raw, symbol, self.calendar)
             _record_warnings(result, symbol, report)
             if not report.ok:

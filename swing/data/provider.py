@@ -58,7 +58,7 @@ class YahooProvider(MarketDataProvider):
         except Exception as exc:  # network, rate limit, delisting: all reported the same way
             raise ProviderError(f"{symbol}: yahoo request failed: {exc}") from exc
         if raw is None or len(raw) == 0:
-            raise ProviderError(f"{symbol}: yahoo returned no rows for {start}..{end}")
+            return _empty_frame()  # "no bars in this window" is a valid answer; the feed decides
         return _normalise_ohlcv(raw, symbol)
 
 
@@ -77,7 +77,16 @@ class CsvProvider(MarketDataProvider):
             raise ProviderError(f"{symbol}: {path.name} needs a 'date' column")
         raw = raw.set_index(pd.to_datetime(raw.pop("date")).dt.date)
         frame = _normalise_ohlcv(raw, symbol)
-        return frame.loc[[d for d in frame.index if start <= d <= end]]
+        inside = [d for d in frame.index if start <= d <= end]
+        return frame.loc[inside] if inside else _empty_frame()
+
+
+def _empty_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        columns=["open", "high", "low", "close", "volume"],
+        index=pd.Index([], name="date"),
+        dtype=float,
+    )
 
 
 def _normalise_ohlcv(raw: pd.DataFrame, symbol: str) -> pd.DataFrame:

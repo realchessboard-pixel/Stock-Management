@@ -17,7 +17,7 @@ from typing import Optional
 
 import pandas as pd
 
-from .calendar import TradingCalendar
+from .calendar import HolidayCoverageError, TradingCalendar
 
 REQUIRED_COLUMNS = ("open", "high", "low", "close", "volume")
 LARGE_MOVE_PCT = 25.0
@@ -97,10 +97,14 @@ def validate_daily(
         report.warnings.append(f"{day} moved {move:.1f}% in one session (check corporate action or bad print)")
 
     if calendar is not None and len(df) > 1:
-        expected = _expected_sessions(calendar, df.index[0], df.index[-1])
-        missing = sorted(expected - set(df.index))
-        if missing:
-            report.warnings.append(f"{len(missing)} trading days missing, first {missing[0]}")
+        try:
+            expected = _expected_sessions(calendar, df.index[0], df.index[-1])
+        except HolidayCoverageError as exc:
+            report.warnings.append(f"missing-day check skipped: {exc}")
+        else:
+            missing = sorted(expected - set(df.index))
+            if missing:
+                report.warnings.append(f"{len(missing)} trading days missing, first {missing[0]}")
 
     return df, report
 

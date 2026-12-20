@@ -1,0 +1,17 @@
+# Indian equity DELIVERY (CNC) cost schedule.
+#
+# These are the rates the backtest charges. They are NOT yet verified
+# against current broker and exchange schedules. Check each line before
+# relying on any result. Brokerage is 0 for delivery on the broker we plan
+# to use, but that also needs checking.
+
+[delivery]
+brokerage_per_order = 0.0     # flat Rs per order
+stt_buy_rate = 0.001          # Securities Transaction Tax, 0.1% of buy value
+stt_sell_rate = 0.001         # 0.1% of sell value
+exchange_rate = 0.0000297     # NSE transaction charge, both legs
+sebi_rate = 0.000001          # Rs 10 per crore = 0.0001%
+stamp_buy_rate = 0.00015      # stamp duty, 0.015% of buy value
+dp_charge_per_sell = 13.5     # Depository charge, Rs per scrip per sell day
+gst_rate = 0.18               # GST on brokerage + exchange + SEBI (+ DP on sells)
+slippage_rate = 0.001         # adverse price move applied to every fill

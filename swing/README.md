@@ -4,12 +4,12 @@ Long-only, daily-bar swing trading on NSE equities. Capital protection comes
 before returns. No returns are promised, and a strategy with no edge after
 costs will be reported as having none.
 
-## Status: Phase 1 (data layer) only
+## Status: Phases 1 and 2 built
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Data: calendar, universe, providers, validation, cache, point-in-time helpers | **built, 60 tests** |
-| 2 | Backtester with costs, slippage, next-open fills, walk-forward, holdout | not started |
+| 2 | Backtester: costs, slippage, next-open fills, sizing, stops, metrics, walk-forward, holdout | **built, 105 tests; no strategy yet** |
 | 3 | Risk engine (hard limits, kill switch) | not started |
 | 4 | Strategies: trend, momentum rotation, RSI(2) | not started |
 | 5 | Paper trading | not started |
@@ -34,8 +34,41 @@ swing/
   data/store.py               SQLite cache with source and fetch time per row
   data/feed.py                cache-first history: fetches only missing days
   data/pit.py                 bars_as_of(), next_open(): no-lookahead helpers
-  tests/                      60 tests, all offline
+  config/costs.toml           delivery cost schedule (rates unverified)
+  backtest/costs.py           itemised charges per leg, slippage
+  backtest/indicators.py      SMA, EMA, Wilder ATR (causal)
+  backtest/strategy.py        Strategy protocol: returns BUY/SELL/HOLD only
+  backtest/engine.py          daily loop: next-open fills, sizing, stops, costs
+  backtest/metrics.py         CAGR, drawdown, Sharpe (rf=0), win rate, profit factor
+  backtest/walkforward.py     grid search, walk-forward folds, holdout, verdict
+  backtest/report.py          text report with every assumption printed
+  backtest/__main__.py        CLI: python -m swing.backtest --strategy mod:Class ...
+  tests/                      105 tests, all offline
 ```
+
+## Backtest rules (Phase 2)
+
+- Decision at close of D, fill at open of D+1. Nothing fills at the decision price.
+- Sizing: risk 1% of equity at signal close, divided by 2 x ATR(14) stop distance.
+  Capped at 20% of equity and at available cash. Max 5 positions. No leverage.
+- Stops are fixed at entry, not trailed. A gap below the stop fills at the open.
+  Stops are checked on the entry day too (conservative).
+- No profit target. Exits come from a SELL signal or the stop.
+- Costs come from `config/costs.toml`. Slippage is 0.1% adverse on every fill.
+- The strategy gets only bars up to its decision day. The engine checks this.
+- The holdout is the last 730 days. It is run once, after the parameter is chosen
+  on development data. Nothing in the code prevents a second run; the CLI runs it once.
+- The verdict is PASS only if: holdout Sharpe beats the benchmark and is above zero, holdout has at
+  least 30 trades, and the chosen parameter's neighbours have a positive median
+  development Sharpe. PASS is not proof of an edge.
+
+## Not yet built
+
+- No strategy. The CLI needs one supplied as `module:Class` (Phase 4).
+- Risk engine as a separate module, with daily loss limit and kill switch (Phase 3).
+  Phase 2 applies only the sizing and stop rules above.
+- Benchmark is a price index without dividends, so it understates the benchmark.
+- Full run over 52 symbols takes several minutes; not optimised.
 
 ## Run the tests
 
@@ -88,3 +121,11 @@ python3 -m pyflakes swing
 
 No broker credentials are read in Phase 1. Credentials will come only from
 environment variables when the broker connector is built.
+
+## Synthetic-data check (pipeline only, not evidence)
+
+Run on random-walk CSVs with a test-only SMA cross, 2019 to 2024, 52 symbols, a
+2-by-2 grid. The pipeline ran end to end and the report rendered. The verdict was
+PASS, and it means nothing. Before the Sharpe-above-zero rule was added, the same
+strategy passed by beating a benchmark that lost 6.3% over the holdout. A PASS on
+noise shows the verdict rules can be met by chance. It does not show an edge.

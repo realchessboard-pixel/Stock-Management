@@ -95,3 +95,31 @@ def test_end_before_start_is_rejected(store, universe, calendar):
     feed = _feed(FakeProvider(), store, universe, calendar)
     with pytest.raises(ValueError):
         feed.history(date(2024, 2, 1), date(2024, 1, 1))
+
+
+def test_empty_incremental_window_is_not_a_failure(store, universe, calendar):
+    """Regression: extending the cache over a day with no bar (e.g. a Tuesday holiday) must not fail the symbol."""
+    provider = FakeProvider()
+    feed = _feed(provider, store, universe, calendar)
+    feed.history(date(2024, 1, 1), date(2024, 1, 31), symbols=["AAA"])
+
+    class NoNewBars(FakeProvider):
+        def fetch_daily(self, symbol, ticker, start, end):
+            import pandas as pd
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"], index=pd.Index([], name="date"), dtype=float)
+
+    feed2 = _feed(NoNewBars(), store, universe, calendar)
+    result = feed2.history(date(2024, 1, 1), date(2024, 2, 5), symbols=["AAA"])
+    assert "AAA" in result.frames
+    assert "AAA" not in result.failures
+
+
+def test_empty_initial_fetch_is_a_failure(store, universe, calendar):
+    class Nothing(FakeProvider):
+        def fetch_daily(self, symbol, ticker, start, end):
+            import pandas as pd
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"], index=pd.Index([], name="date"), dtype=float)
+
+    result = _feed(Nothing(), store, universe, calendar).history(date(2024, 1, 1), date(2024, 1, 31), symbols=["AAA"])
+    assert "AAA" in result.failures
+    assert "no rows" in result.failures["AAA"]
