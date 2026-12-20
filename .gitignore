@@ -55,3 +55,6 @@ next-env.d.ts
 
 # StockFlow Local data (database, photos, backups)
 /stockflow-data
+
+# NSE trader local data: ledger, market cache, replay CSVs (see nse_trader/README.md)
+/data/
